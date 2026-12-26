@@ -3,6 +3,15 @@
 Reads the fiscal coupon of a purchase: the store, the day and every item, with its
 price. It keeps nothing, and never returns who bought it.
 
+[![CI](https://github.com/AF2B/fintrack-coupons/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/tag/AF2B/fintrack-coupons?label=version)](https://github.com/AF2B/fintrack-coupons/tags)
+
+- [Run](#run)
+- [Architecture](#architecture)
+- [API](#api)
+- [Limits](#limits)
+- [Versions](#versions)
+
 ## Run
 
 ```bash
@@ -64,6 +73,9 @@ Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.
 
 | Code | Status | Meaning |
 |---|---|---|
+| `unauthenticated` | 401 | the request has no owner |
+| `invalid_request` | 400 | the body cannot be read |
+| `too_large` | 413 | the body is above 4 MB |
 | `invalid_coupon_link` | 422 | another site, or a wrong access key |
 | `unreadable_coupon` | 422 | the file has no complete coupon |
 | `tax_office_unavailable` | 502 | the office does not answer, or asks for a captcha |
