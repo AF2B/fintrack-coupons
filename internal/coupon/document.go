@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/AF2B/fintrack-domain/calendar"
 	"github.com/AF2B/fintrack-domain/money"
@@ -115,6 +116,14 @@ func (p *documentProduct) item() (Item, error) {
 	}, nil
 }
 
+// oneLine writes a text with single spaces. A control character counts as one: nobody
+// sees it, and the ledger does not keep it.
 func oneLine(text string) string {
-	return strings.Join(strings.Fields(text), " ")
+	visible := strings.Map(func(character rune) rune {
+		if unicode.IsControl(character) {
+			return ' '
+		}
+		return character
+	}, text)
+	return strings.Join(strings.Fields(visible), " ")
 }

@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/stretchr/testify/require"
 
@@ -76,6 +77,17 @@ func TestReadFindsAKeyRightAfterAnotherNumber(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, key, found.Key.String())
+}
+
+func TestReadDropsControlCharacters(t *testing.T) {
+	for _, control := range []string{"\x00", "\x07", "\x7f", "\u0085"} {
+		page := strings.ReplaceAll(sample(t, "page.html"), "BANANA PRATA", control+"BANANA"+control+"PRATA")
+
+		found, err := coupon.Read([]byte(page), "")
+
+		require.NoError(t, err)
+		require.Equal(t, "BANANA PRATA", found.Items[1].Description)
+	}
 }
 
 func TestReadPrefersTheKeyOfTheLink(t *testing.T) {
@@ -190,11 +202,12 @@ func FuzzRead(f *testing.F) {
 			require.ErrorIs(t, err, coupon.ErrUnreadable)
 			return
 		}
-		require.NotEmpty(t, found.Store)
+		require.False(t, found.Store == "" || strings.ContainsFunc(found.Store, unicode.IsControl))
 		require.Positive(t, found.Total)
 		require.NotEmpty(t, found.Items)
 		for _, item := range found.Items {
 			require.NotEmpty(t, item.Description)
+			require.False(t, strings.ContainsFunc(item.Description+item.Code+item.Unit, unicode.IsControl))
 			require.Positive(t, item.Quantity)
 			require.False(t, item.Total < 0 || item.UnitPrice < 0)
 		}
