@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"github.com/stretchr/testify/require"
@@ -121,6 +123,42 @@ func TestReadDropsALongElement(t *testing.T) {
 	runtime.ReadMemStats(&after)
 	require.ErrorIs(t, err, coupon.ErrUnreadable)
 	require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(nested*long/2))
+}
+
+// A page that is only tags never takes much more memory than itself.
+func TestReadIsBoundedByTheSizeOfThePage(t *testing.T) {
+	const pageBytes = 1 << 18
+	const maxHeapBytes = 20 * pageBytes
+	page := []byte(strings.Repeat("<a>", pageBytes/len("<a>")))
+
+	require.Less(t, highestHeap(func() {
+		_, err := coupon.Read(page, "")
+		require.ErrorIs(t, err, coupon.ErrUnreadable)
+	}), uint64(maxHeapBytes))
+}
+
+// highestHeap returns how much memory was in use at once, garbage aside.
+func highestHeap(run func()) uint64 {
+	defer debug.SetGCPercent(debug.SetGCPercent(10)) // little garbage waits
+	runtime.GC()
+	var before, now runtime.MemStats
+	runtime.ReadMemStats(&before)
+	done, highest := make(chan struct{}), before.HeapInuse
+	go func() {
+		defer close(done)
+		run()
+	}()
+	samples := time.NewTicker(time.Millisecond)
+	defer samples.Stop()
+	for {
+		select {
+		case <-done:
+			return highest - before.HeapInuse
+		case <-samples.C:
+			runtime.ReadMemStats(&now)
+			highest = max(highest, now.HeapInuse)
+		}
+	}
 }
 
 func TestReadRefusesWhatIsNotComplete(t *testing.T) {
