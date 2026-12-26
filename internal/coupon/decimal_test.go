@@ -37,6 +37,16 @@ func TestParseDecimalRoundsHalfUp(t *testing.T) {
 	}
 }
 
+func TestPagePointKeepsTheDecimals(t *testing.T) {
+	tests := map[string]string{
+		"2": "2", "0,558": "0.558", "1.0000": "1.0000", "2.5": "2.5",
+		"1.234": "1234", "1.234,5": "1234.5", "1.234.567,89": "1234567.89", "1234,5": "1234.5",
+	}
+	for text, want := range tests {
+		t.Run(text, func(t *testing.T) { require.Equal(t, want, pagePoint(text)) })
+	}
+}
+
 // Every amount in cents is read back from its text, in a page and in a document.
 func FuzzAmountsAreReadBack(f *testing.F) {
 	f.Add(uint32(123456789))
@@ -47,7 +57,7 @@ func FuzzAmountsAreReadBack(f *testing.F) {
 		require.True(t, ok)
 		require.EqualValues(t, cents, got)
 
-		got, ok = parseCents(pageNumber.Replace(strings.Replace(text, ".", ",", 1)))
+		got, ok = parseCents(pagePoint(strings.Replace(text, ".", ",", 1)))
 		require.True(t, ok)
 		require.EqualValues(t, cents, got)
 	})

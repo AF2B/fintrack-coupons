@@ -90,7 +90,7 @@ func (i *Item) add(name, text string) error {
 	case itemTotalName:
 		return readAmount(value, &i.Total)
 	case quantityName:
-		quantity, isNumber := parseQuantity(pageNumber.Replace(value))
+		quantity, isNumber := parseQuantity(pagePoint(value))
 		if !isNumber {
 			return ErrUnreadable
 		}
@@ -100,7 +100,7 @@ func (i *Item) add(name, text string) error {
 }
 
 func readAmount(text string, amount *money.Cents) error {
-	cents, isNumber := parseCents(pageNumber.Replace(text))
+	cents, isNumber := parseCents(pagePoint(text))
 	if !isNumber {
 		return ErrUnreadable
 	}

@@ -3,6 +3,7 @@ package coupon_test
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -77,6 +78,39 @@ func TestReadFindsAKeyRightAfterAnotherNumber(t *testing.T) {
 	require.Equal(t, key, found.Key.String())
 }
 
+func TestReadPrefersTheKeyOfTheLink(t *testing.T) {
+	const manualKey = "52060433009911002506550120000007800267301615"
+	key := validKey(t, keyBody)
+
+	found, err := coupon.Read([]byte(strings.ReplaceAll(sample(t, "page.html"), key.String(), manualKey)), key)
+
+	require.NoError(t, err)
+	require.Equal(t, key, found.Key)
+}
+
+func TestReadIgnoresTheNameOfTheDocumentInAScript(t *testing.T) {
+	page := strings.Replace(sample(t, "page.html"), "<script>", "<script>get('infNFe') && 1;", 1)
+
+	_, err := coupon.Read([]byte(page), "")
+
+	require.NoError(t, err)
+}
+
+// Elements inside each other never keep the same long text many times.
+func TestReadDropsALongElement(t *testing.T) {
+	const nested, long = 60, 1 << 20
+	page := strings.Repeat(`<b class="valor">`, nested) + strings.Repeat("a", long) + strings.Repeat("</b>", nested)
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+
+	_, err := coupon.Read([]byte(page), "")
+
+	runtime.ReadMemStats(&after)
+	require.ErrorIs(t, err, coupon.ErrUnreadable)
+	require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(nested*long/2))
+}
+
 func TestReadRefusesWhatIsNotComplete(t *testing.T) {
 	page, document := sample(t, "page.html"), sample(t, "document.xml")
 	tests := map[string]string{
@@ -87,6 +121,8 @@ func TestReadRefusesWhatIsNotComplete(t *testing.T) {
 		"no store":             strings.ReplaceAll(page, "txtTopo", "x"),
 		"no total":             strings.ReplaceAll(page, "txtMax", "x"),
 		"quantity in words":    strings.ReplaceAll(page, "0,558", "meio"),
+		"too many units":       strings.ReplaceAll(page, "0,558", "100001"),
+		"long description":     strings.ReplaceAll(page, "BANANA", strings.Repeat("A", 201)),
 		"nothing was bought":   strings.ReplaceAll(page, "0,558", "0"),
 		"price in words":       strings.ReplaceAll(page, "18,9<", "caro<"),
 		"document cut":         document[:len(document)/2],
