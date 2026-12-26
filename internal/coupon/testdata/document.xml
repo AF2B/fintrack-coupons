@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFeKEY" versao="4.00">
+<ide><mod>65</mod><dhEmi>2026-04-15T23:42:10-03:00</dhEmi></ide>
+<emit><CNPJ>00000000000191</CNPJ><xNome>MERCADO FICTÍCIO LTDA</xNome></emit>
+<dest><CPF>12345678909</CPF><xNome>PESSOA FICTÍCIA</xNome></dest>
+<det nItem="1"><prod><cProd>0123</cProd><xProd>CAFE TORRADO 500G</xProd><uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>18.9000000000</vUnCom><vProd>37.80</vProd><vDesc>1.70</vDesc></prod><imposto/></det>
+<det nItem="2"><prod><cProd>77</cProd><xProd>BANANA PRATA</xProd><uCom>KG</uCom><qCom>0.5580</qCom><vUnCom>6.9950000000</vUnCom><vProd>3.90</vProd></prod></det>
+<total><ICMSTot><vProd>41.70</vProd><vDesc>1.70</vDesc><vNF>40.00</vNF></ICMSTot></total>
+</infNFe></NFe><protNFe/></nfeProc>
