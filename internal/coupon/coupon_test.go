@@ -1,0 +1,206 @@
+package coupon_test
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/AF2B/fintrack-domain/calendar"
+
+	"github.com/AF2B/fintrack-coupons/internal/coupon"
+)
+
+// keyBody is a synthetic key without its check digit.
+const keyBody = "3526040000000000019165001000000042100000001"
+
+func TestReadFindsThePurchase(t *testing.T) {
+	date, err := calendar.ParseDate("2026-04-15")
+	require.NoError(t, err)
+	coffee := coupon.Item{
+		Description: "CAFE TORRADO 500G", Code: "0123", Quantity: 20000, Unit: "UN", UnitPrice: 1890, Total: 3780,
+	}
+	banana := coupon.Item{
+		Description: "BANANA PRATA", Code: "77", Quantity: 5580, Unit: "KG", UnitPrice: 700, Total: 390,
+	}
+	discounted := coffee
+	discounted.Total -= 170
+	key := validKey(t, keyBody)
+	tests := []struct {
+		name string
+		file string
+		want coupon.Coupon
+	}{
+		{"page", "page.html", coupon.Coupon{
+			Key: key, Store: "MERCADO FICTÍCIO LTDA", Date: date, Total: 104000, Items: []coupon.Item{coffee, banana},
+		}},
+		{"document", "document.xml", coupon.Coupon{
+			Key: key, Store: "MERCADO FICTÍCIO LTDA", Date: date, Total: 4000, Items: []coupon.Item{discounted, banana},
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			content := sample(t, test.file)
+
+			found, err := coupon.Read([]byte(content), "")
+			require.NoError(t, err)
+			require.Equal(t, &test.want, found)
+
+			found, err = coupon.Read(toLatin1(content), "")
+			require.NoError(t, err)
+			require.Equal(t, "MERCADO FICTÍCIO LTDA", found.Store, "in Latin-1")
+		})
+	}
+}
+
+func TestReadUsesTheKeyOfTheLinkWhenThePageHasNone(t *testing.T) {
+	key := validKey(t, keyBody)
+	page := strings.ReplaceAll(sample(t, "page.html"), key.String(), "")
+
+	_, err := coupon.Read([]byte(page), "")
+	require.ErrorIs(t, err, coupon.ErrUnreadable)
+
+	found, err := coupon.Read([]byte(page), key)
+	require.NoError(t, err)
+	require.Equal(t, key, found.Key)
+}
+
+func TestReadFindsAKeyRightAfterAnotherNumber(t *testing.T) {
+	key := validKey(t, keyBody).String()
+	page := strings.Replace(sample(t, "page.html"), key, "10042 2026 "+key, 1)
+
+	found, err := coupon.Read([]byte(page), "")
+
+	require.NoError(t, err)
+	require.Equal(t, key, found.Key.String())
+}
+
+func TestReadRefusesWhatIsNotComplete(t *testing.T) {
+	page, document := sample(t, "page.html"), sample(t, "document.xml")
+	tests := map[string]string{
+		"nothing":              "",
+		"refused by a wall":    "<html><title>Request Rejected</title>The requested URL was rejected.</html>",
+		"no items":             strings.ReplaceAll(page, `"txtTit"`, `"x"`),
+		"no day":               strings.ReplaceAll(page, "15/04/2026", "31/02/2026"),
+		"no store":             strings.ReplaceAll(page, "txtTopo", "x"),
+		"no total":             strings.ReplaceAll(page, "txtMax", "x"),
+		"quantity in words":    strings.ReplaceAll(page, "0,558", "meio"),
+		"nothing was bought":   strings.ReplaceAll(page, "0,558", "0"),
+		"price in words":       strings.ReplaceAll(page, "18,9<", "caro<"),
+		"document cut":         document[:len(document)/2],
+		"document, wrong key":  strings.ReplaceAll(document, "NFe35", "NFe36"),
+		"document, no day":     strings.ReplaceAll(document, "2026-04-15T", "T"),
+		"document, no total":   strings.ReplaceAll(document, "40.00", "x"),
+		"document, wrong item": strings.ReplaceAll(document, "0.5580", "-1"),
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := coupon.Read([]byte(content), validKey(t, keyBody))
+			require.ErrorIs(t, err, coupon.ErrUnreadable)
+		})
+	}
+}
+
+func TestReadNeverRepeatsWhoBought(t *testing.T) {
+	for _, file := range []string{"page.html", "document.xml"} {
+		found, err := coupon.Read([]byte(sample(t, file)), "")
+		require.NoError(t, err)
+		text := fmt.Sprintf("%+v", found)
+		require.NotContains(t, text, "123.456.789-09")
+		require.NotContains(t, text, "12345678909")
+		require.NotContains(t, text, "PESSOA")
+	}
+}
+
+func TestParseKey(t *testing.T) {
+	accepted := map[string]string{
+		"example of the manual":  "52060433009911002506550120000007800267301615",
+		"in groups of four":      "5206 0433 0099 1100 2506 5501 2000 0007 8002 6730 1615",
+		"letters in the company": validKey(t, "352607AB12CD34EF5612"+keyBody[20:]).String(),
+	}
+	for name, text := range accepted {
+		t.Run(name, func(t *testing.T) {
+			key, err := coupon.ParseKey(text)
+			require.NoError(t, err)
+			require.Equal(t, strings.ReplaceAll(text, " ", ""), key.String())
+		})
+	}
+	refused := map[string]string{
+		"nothing":             "",
+		"no check digit":      keyBody,
+		"wrong check digit":   "52060433009911002506550120000007800267301616",
+		"another wrong digit": "52060433009911002506550120000007800267301715",
+		"only letters":        strings.Repeat("A", 44),
+		"not ASCII":           strings.Repeat("é", 22),
+	}
+	for name, text := range refused {
+		t.Run(name, func(t *testing.T) {
+			_, err := coupon.ParseKey(text)
+			require.ErrorIs(t, err, coupon.ErrInvalidKey)
+		})
+	}
+}
+
+// Whatever a file has, a coupon that is read is complete, and is read the same again.
+func FuzzRead(f *testing.F) {
+	for _, file := range []string{"page.html", "document.xml"} {
+		f.Add([]byte(sample(f, file)))
+	}
+	f.Fuzz(func(t *testing.T, content []byte) {
+		found, err := coupon.Read(content, "")
+		if err != nil {
+			require.ErrorIs(t, err, coupon.ErrUnreadable)
+			return
+		}
+		require.NotEmpty(t, found.Store)
+		require.Positive(t, found.Total)
+		require.NotEmpty(t, found.Items)
+		for _, item := range found.Items {
+			require.NotEmpty(t, item.Description)
+			require.Positive(t, item.Quantity)
+			require.False(t, item.Total < 0 || item.UnitPrice < 0)
+		}
+		again, err := coupon.Read(content, "")
+		require.NoError(t, err)
+		require.Equal(t, found, again)
+	})
+}
+
+func BenchmarkReadPage(b *testing.B) {
+	page := []byte(sample(b, "page.html"))
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := coupon.Read(page, ""); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func sample(tb testing.TB, file string) string {
+	tb.Helper()
+	content, err := os.ReadFile("testdata/" + file)
+	require.NoError(tb, err)
+	return strings.ReplaceAll(string(content), "KEY", validKey(tb, keyBody).String())
+}
+
+// validKey completes a key with its check digit.
+func validKey(tb testing.TB, body string) coupon.Key {
+	tb.Helper()
+	for digit := range 10 {
+		if key, err := coupon.ParseKey(fmt.Sprint(body, digit)); err == nil {
+			return key
+		}
+	}
+	tb.Fatalf("no check digit for %q", body)
+	return ""
+}
+
+func toLatin1(text string) []byte {
+	converted := make([]byte, 0, len(text))
+	for _, character := range text {
+		converted = append(converted, byte(character))
+	}
+	return converted
+}
