@@ -111,5 +111,5 @@ func isClosing(place []int) bool {
 // visibleText returns what a person reads, with single spaces.
 func visibleText(markup string) string {
 	text := html.UnescapeString(tagPattern.ReplaceAllString(markup, " "))
-	return strings.Join(strings.Fields(text), " ")
+	return oneLine(text)
 }
