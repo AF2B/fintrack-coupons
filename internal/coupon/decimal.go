@@ -21,8 +21,17 @@ const (
 // decimalPattern is a number with a point before the decimals.
 var decimalPattern = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
 
-// pageNumber turns a number of a page, such as 1.234,5, into 1234.5.
-var pageNumber = strings.NewReplacer(".", "", ",", ".")
+// groupedPattern is a number of a page whose points separate thousands: 1.234,5.
+var groupedPattern = regexp.MustCompile(`^\d{1,3}(?:\.\d{3})+(?:,\d+)?$`)
+
+// pagePoint writes a number of a page with a point before the decimals. A few pages
+// already have it, as in 1.0000.
+func pagePoint(text string) string {
+	if groupedPattern.MatchString(text) {
+		text = strings.ReplaceAll(text, ".", "")
+	}
+	return strings.Replace(text, ",", ".", 1)
+}
 
 // parseCents reads an amount with a point before the decimals. What is after the
 // cents is rounded, half up.

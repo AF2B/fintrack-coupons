@@ -14,6 +14,10 @@ import (
 const (
 	// maxItems is more than any purchase has.
 	maxItems = 1000
+	// The largest values of an item, which are the ones that the ledger accepts.
+	maxTextLength             = 200
+	maxQuantity   Quantity    = 100_000 * 10_000
+	maxUnitPrice  money.Cents = 100_000_000
 	// expectedItems fits most purchases without growing.
 	expectedItems = 64
 )
@@ -52,20 +56,20 @@ type Item struct {
 //
 // Parameters:
 //   - content: the page or the XML, in UTF-8 or in Latin-1
-//   - known: key that the link already told, or an empty one
+//   - known: key that the link already told, which wins, or an empty one
 //
 // The error is [ErrUnreadable] when a part of the coupon is missing.
 func Read(content []byte, known Key) (*Coupon, error) {
 	text := toUTF8(content)
 	read := readPage
-	if bytes.Contains(text, []byte(documentElement)) {
+	if bytes.Contains(text, []byte("<"+documentElement)) { // a script may have the word alone
 		read = readDocument
 	}
 	found, err := read(text)
 	if err != nil {
 		return nil, err
 	}
-	if found.Key == "" {
+	if known != "" {
 		found.Key = known
 	}
 	if !found.isComplete() {
@@ -75,7 +79,7 @@ func Read(content []byte, known Key) (*Coupon, error) {
 }
 
 func (c *Coupon) isComplete() bool {
-	if c.Key == "" || c.Store == "" || c.Date.IsZero() || c.Total <= 0 || c.Total > money.MaxAmount ||
+	if c.Key == "" || !isName(c.Store) || c.Date.IsZero() || c.Total <= 0 || c.Total > money.MaxAmount ||
 		len(c.Items) == 0 || len(c.Items) > maxItems {
 		return false
 	}
@@ -89,7 +93,15 @@ func (c *Coupon) isComplete() bool {
 
 // isComplete accepts an item for nothing, such as a gift.
 func (i *Item) isComplete() bool {
-	return i.Description != "" && i.Quantity > 0 && i.UnitPrice >= 0 && i.Total >= 0
+	return isName(i.Description) &&
+		utf8.RuneCountInString(i.Code) <= maxTextLength && utf8.RuneCountInString(i.Unit) <= maxTextLength &&
+		i.Quantity > 0 && i.Quantity <= maxQuantity &&
+		i.UnitPrice >= 0 && i.UnitPrice <= maxUnitPrice &&
+		i.Total >= 0 && i.Total <= money.MaxAmount
+}
+
+func isName(text string) bool {
+	return text != "" && utf8.RuneCountInString(text) <= maxTextLength
 }
 
 // toUTF8 converts a Latin-1 content, where every byte is the number of its character.

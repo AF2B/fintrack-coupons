@@ -59,6 +59,9 @@ const (
 	// maxNestedTags bounds the search for the end of an element: without it, a page
 	// that closes nothing would be read once for each element.
 	maxNestedTags = 64
+	// maxElementBytes is more than any part of a coupon has. Without it, elements inside
+	// each other would keep the same long text many times.
+	maxElementBytes = 4096
 )
 
 func elementNames(page string, place []int) []string {
@@ -70,7 +73,7 @@ func elementNames(page string, place []int) []string {
 }
 
 // textUntilClosed returns the text of the first element. One that is not closed goes
-// to the last tag.
+// to the last tag, and one that is too long has no text.
 func textUntilClosed(page string, tags [][]int) string {
 	opened := tagName(page, tags[0])
 	start, depth := tags[0][tagEnd], 0
@@ -84,10 +87,17 @@ func textUntilClosed(page string, tags [][]int) string {
 		}
 		depth--
 		if depth == 0 {
-			return visibleText(page[start:place[0]])
+			return shortText(page[start:place[0]])
 		}
 	}
-	return visibleText(page[start:max(start, tags[len(tags)-1][0])])
+	return shortText(page[start:max(start, tags[len(tags)-1][0])])
+}
+
+func shortText(markup string) string {
+	if len(markup) > maxElementBytes {
+		return ""
+	}
+	return visibleText(markup)
 }
 
 func tagName(page string, place []int) string {
