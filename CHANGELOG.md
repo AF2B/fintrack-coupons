@@ -2,6 +2,11 @@
 
 What each version brought. The newest one comes first.
 
+## v6 (2026-12-31)
+
+- A file above the limit is always answered with its reason: before, the connection could break and the person saw a network error
+- A program that cannot start tells the reason in one line, such as the setting that is missing
+
 ## v5 (2026-12-31)
 
 - The service is written in Haskell, with the same routes and the same answers

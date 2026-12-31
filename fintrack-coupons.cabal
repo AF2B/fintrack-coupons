@@ -1,6 +1,6 @@
 cabal-version:      3.0
 name:               fintrack-coupons
-version:            5
+version:            6
 synopsis:           Fiscal coupons of FinTrack
 license:            MIT
 license-file:       LICENSE
@@ -44,8 +44,8 @@ library
     , bytestring        ^>=0.12
     , crypton-connection ^>=0.4
     , data-default             ^>=0.8
-    , fintrack-domain   ^>=10.0
-    , fintrack-service  ^>=10.0
+    , fintrack-domain   ^>=12.0
+    , fintrack-service  ^>=12.0
     , http-client       ^>=0.7
     , http-types        ^>=0.12
     , network           ^>=3.2
