@@ -1,15 +1,19 @@
 # fintrack-coupons
 
 Reads the fiscal coupon of a purchase: the store, the day and every item, with its
-price. It keeps nothing, and never returns who bought it.
+price. It keeps nothing, and never returns who bought it. Haskell.
 
-[![CI](https://github.com/AF2B/fintrack-coupons/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/ci.yml)
+[![Quality](https://github.com/AF2B/fintrack-coupons/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/quality.yml)
+[![Tests](https://github.com/AF2B/fintrack-coupons/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/test.yml)
+[![Documentation](https://github.com/AF2B/fintrack-coupons/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/docs.yml)
+[![Security](https://github.com/AF2B/fintrack-coupons/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/security.yml)
 [![Version](https://img.shields.io/github/v/tag/AF2B/fintrack-coupons?label=version)](https://github.com/AF2B/fintrack-coupons/tags)
 
 - [Run](#run)
 - [Architecture](#architecture)
 - [API](#api)
 - [Limits](#limits)
+- [Development](#development)
 - [Versions](#versions)
 
 ## Run
@@ -18,22 +22,37 @@ price. It keeps nothing, and never returns who bought it.
 make run   # http://127.0.0.1:8084
 ```
 
-`make` lists every target; `make ci` is what the pipeline runs.
+`make` lists every target.
+
+| Setting | What it is | Default |
+|---|---|---|
+| `LISTEN_ADDRESS` | where it answers | `:8084` |
+| `ADMIN_ADDRESS` | where the metrics are | `127.0.0.1:9094` |
+| `LOG_LEVEL` | `debug`, `info`, `warning` or `error` | `info` |
 
 ## Architecture
 
-An arrow means "imports". `coupon` only understands a content; it does not know where
-it comes from. The packages of support (`httpserver`, `logging` and `telemetry`) are
-left out.
+An arrow means "imports". `Reading` only understands a content; it does not know where
+it comes from.
 
 ```mermaid
 flowchart TD
-  cmd["cmd<br/>settings and start"] --> httpapi["httpapi<br/>routes and answers"]
-  cmd --> sefaz["sefaz<br/>visits the tax office"]
-  httpapi --> sefaz
-  httpapi --> coupon["coupon<br/>page or XML to purchase"]
-  sefaz --> coupon
-  coupon --> domain["fintrack-domain<br/>money and dates"]
+  main["FinTrack.Coupons<br/>settings and start"] --> api["Api<br/>routes and answers"]
+  api --> office["TaxOffice<br/>visits the tax office"]
+  api --> reading["Reading<br/>content to purchase"]
+  office --> key["Key<br/>access key of 44 digits"]
+  reading --> page["Page<br/>saved page"]
+  reading --> document["Document<br/>fiscal document"]
+  page --> parts
+  document --> parts
+  subgraph parts [Parts]
+    direction LR
+    markup["Markup<br/>HTML and XML"]
+    number["Number<br/>amounts as they are written"]
+    coupon["Coupon<br/>store, day and items"]
+  end
+  parts --> key
+  parts --> domain["fintrack-domain<br/>money and dates"]
 ```
 
 From the QR code to the items:
@@ -67,7 +86,7 @@ Every request carries `X-Owner-ID`, set by the
 | Path | Body | Answer |
 |---|---|---|
 | `POST /coupons/link` | `{"link": "..."}`, the address of the QR code | the purchase |
-| `POST /coupons/file` | the saved page (HTML) or the fiscal document (XML), up to 4 MB | the purchase |
+| `POST /coupons/file` | the saved page (HTML) or the fiscal document (XML), up to 2 MB | the purchase |
 
 Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.558 kg.
 
@@ -75,7 +94,7 @@ Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.
 |---|---|---|
 | `unauthenticated` | 401 | the request has no owner |
 | `invalid_request` | 400 | the body cannot be read |
-| `too_large` | 413 | the body is above 4 MB |
+| `too_large` | 413 | the body is above 2 MB |
 | `invalid_coupon_link` | 422 | another site, or a wrong access key |
 | `unreadable_coupon` | 422 | the file has no complete coupon |
 | `tax_office_unavailable` | 502 | the office does not answer, or asks for a captcha |
@@ -89,6 +108,25 @@ Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.
 - It reads the page that most states share. A state with a page of its own needs the XML.
 - The link and the content never go to the log.
 
+## Development
+
+It needs GHC 9.12.4 and cabal 3.16 ([ghcup](https://www.haskell.org/ghcup/)),
+`fourmolu`, `hlint`, Docker and the library of PostgreSQL (`libpq-dev` on Ubuntu,
+`postgresql-libs` on Arch).
+
+Run `make` to list the targets. `make ci` runs what the pipelines run.
+
+| Pipeline | What it does |
+|---|---|
+| [Quality](.github/workflows/quality.yml) | format and lint |
+| [Tests](.github/workflows/test.yml) | build without warnings and every test |
+| [Documentation](.github/workflows/docs.yml) | reference of every public name, and links |
+| [Security](.github/workflows/security.yml) | secrets in the history and known vulnerabilities |
+
+They are written once, in [`fintrack`](https://github.com/AF2B/fintrack/tree/main/.github/workflows).
+The same repository builds the image and the final program, which has every service inside.
+
 ## Versions
 
-Tags are `v1`, `v2`, `v3`...
+Tags are `v1`, `v2`, `v3`... The [changelog](CHANGELOG.md) says what each one
+brought. The implementation before `v5` was written in Go.
