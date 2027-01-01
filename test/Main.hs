@@ -1,6 +1,7 @@
--- | Checks how a coupon is read, the visits to a tax office and the whole service.
+-- | Checks how a coupon is read, the visits to a tax office and to the central bank, and the whole service.
 module Main (main) where
 
+import FinTrack.Coupons.CentralBankTest qualified
 import FinTrack.Coupons.KeyTest qualified
 import FinTrack.Coupons.MarkupTest qualified
 import FinTrack.Coupons.NumberTest qualified
@@ -21,5 +22,6 @@ main = do
       , FinTrack.Coupons.MarkupTest.tests
       , FinTrack.Coupons.ReadingTest.tests samples
       , FinTrack.Coupons.TaxOfficeTest.tests
+      , FinTrack.Coupons.CentralBankTest.tests
       , FinTrack.Coupons.ServiceTest.tests samples
       ]

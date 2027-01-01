@@ -5,6 +5,7 @@ import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (isJust)
 import Data.Text qualified as Text
 import Data.Text.Encoding (encodeUtf8)
+import FinTrack.Coupons.Government (Unavailable (..), isPublic, through)
 import FinTrack.Coupons.Key qualified as Key
 import FinTrack.Coupons.Sample (key, keyText, link)
 import FinTrack.Coupons.TaxOffice
@@ -95,10 +96,11 @@ visiting office check = testWithApplication (pure office) (`visitingAt` check)
 visitingAt :: Int -> (Either Unavailable Bytes.ByteString -> Assertion) -> Assertion
 visitingAt port check = do
   reached <-
-    through
-      defaultManagerSettings
-        { managerRawConnection = toPort <$> managerRawConnection defaultManagerSettings
-        }
+    taxOffice
+      <$> through
+        defaultManagerSettings
+          { managerRawConnection = toPort <$> managerRawConnection defaultManagerSettings
+          }
   coupon <-
     maybe (assertFailure "the link of the tests") pure (parseLink (Text.replace "https" "http" link))
   reached.page coupon >>= check

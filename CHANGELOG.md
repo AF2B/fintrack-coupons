@@ -2,6 +2,10 @@
 
 What each version brought. The newest one comes first.
 
+## v7 (2027-01-01)
+
+- The official inflation of the last months, as the central bank publishes it, to compare with the prices that a person pays
+
 ## v6 (2026-12-31)
 
 - A file above the limit is always answered with its reason: before, the connection could break and the person saw a network error
