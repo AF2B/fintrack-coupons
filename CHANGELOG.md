@@ -2,6 +2,11 @@
 
 What each version brought. The newest one comes first.
 
+## v8 (2027-01-01)
+
+- The service is written in Clojure, over the Borba framework, with the same routes and the same answers
+- A route and a setting are data, in one file
+
 ## v7 (2027-01-01)
 
 - The official inflation of the last months, as the central bank publishes it, to compare with the prices that a person pays

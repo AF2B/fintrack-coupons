@@ -1,0 +1,32 @@
+;; What the coupons have besides what every service has: see
+;; fintrack/service/base.edn in fintrack-domain.
+{:service/namespaces
+ [fintrack.coupons.api
+  fintrack.coupons.central-bank
+  fintrack.coupons.government
+  fintrack.coupons.tax-office]
+
+ :ig/system
+ {:fintrack.coupons/government   {}
+  :fintrack.coupons/tax-office   {:government
+                                  #ig/ref :fintrack.coupons/government}
+  :fintrack.coupons/central-bank {:government
+                                  #ig/ref :fintrack.coupons/government}
+
+  ;; The time limit is more than a visit to a site of the government may take.
+  :service/components {:tax-office    #ig/ref :fintrack.coupons/tax-office
+                       :central-bank  #ig/ref :fintrack.coupons/central-bank
+                       :time-limit-ms 25000}
+
+  [:fintrack/public :server/http]
+  {:host #setting [:host "LISTEN_ADDRESS" ":8084"]
+   :port #setting [:port "LISTEN_ADDRESS" ":8084"]}
+
+  [:fintrack/admin :server/http]
+  {:host #setting [:host "ADMIN_ADDRESS" "127.0.0.1:9094"]
+   :port #setting [:port "ADMIN_ADDRESS" "127.0.0.1:9094"]}
+
+  :http/routes
+  {:routes [["/coupons/link" :post :coupons.coupon/from-link]
+            ["/coupons/file" :post :coupons.coupon/from-file]
+            ["/coupons/official-inflation" :get :coupons.inflation/official]]}}}

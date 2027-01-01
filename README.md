@@ -1,7 +1,8 @@
 # fintrack-coupons
 
 Reads the fiscal coupon of a purchase: the store, the day and every item, with its
-price. It keeps nothing, and never returns who bought it. Haskell.
+price. It keeps nothing, and never returns who bought it. Clojure, over the
+[Borba framework](https://github.com/AF2B/be-boilerplate).
 
 [![Quality](https://github.com/AF2B/fintrack-coupons/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/quality.yml)
 [![Tests](https://github.com/AF2B/fintrack-coupons/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-coupons/actions/workflows/test.yml)
@@ -32,29 +33,32 @@ make run   # http://127.0.0.1:8084
 
 ## Architecture
 
-An arrow means "imports". `Reading` only understands a content; it does not know where
-it comes from.
+An arrow means "uses". `reading` only understands a content; it does not know where it
+comes from. The routes and the settings are data, in `config.edn`.
 
 ```mermaid
 flowchart TD
-  main["FinTrack.Coupons<br/>settings and start"] --> api["Api<br/>routes and answers"]
-  api --> office["TaxOffice<br/>visits the tax office"]
-  api --> bank["CentralBank<br/>official inflation"]
-  office --> government["Government<br/>opens only public sites of .gov.br"]
+  main["program<br/>command line"] --> config["config.edn<br/>routes and settings"]
+  config --> api["api<br/>requests and answers"]
+  config --> bank["central-bank<br/>official inflation"]
+  config --> office["tax-office<br/>visits the tax office"]
+  api --> office
+  office --> government["government<br/>opens only public sites of .gov.br"]
   bank --> government
-  api --> reading["Reading<br/>content to purchase"]
-  office --> key["Key<br/>access key of 44 digits"]
-  reading --> page["Page<br/>saved page"]
-  reading --> document["Document<br/>fiscal document"]
+  api --> reading["reading<br/>content to purchase"]
+  office --> key["access-key<br/>44 characters"]
+  reading --> page["page<br/>saved page"]
+  reading --> document["document<br/>fiscal document"]
   page --> parts
   document --> parts
   subgraph parts [Parts]
     direction LR
-    markup["Markup<br/>HTML and XML"]
-    number["Number<br/>amounts as they are written"]
-    coupon["Coupon<br/>store, day and items"]
+    markup["markup<br/>HTML and XML"]
+    number["number<br/>amounts as they are written"]
+    coupon["coupon<br/>store, day and items"]
   end
-  parts --> key
+  page --> key
+  document --> key
   parts --> domain["fintrack-domain<br/>money and dates"]
 ```
 
@@ -118,17 +122,16 @@ Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.
 
 ## Development
 
-It needs GHC 9.12.4 and cabal 3.16 ([ghcup](https://www.haskell.org/ghcup/)),
-`fourmolu`, `hlint`, Docker and the library of PostgreSQL (`libpq-dev` on Ubuntu,
-`postgresql-libs` on Arch).
+It needs Java 25, the [Clojure CLI](https://clojure.org/guides/install_clojure),
+[babashka](https://babashka.org) and, for the security checks, Docker.
 
 Run `make` to list the targets. `make ci` runs what the pipelines run.
 
 | Pipeline | What it does |
 |---|---|
-| [Quality](.github/workflows/quality.yml) | format and lint |
-| [Tests](.github/workflows/test.yml) | build without warnings and every test |
-| [Documentation](.github/workflows/docs.yml) | reference of every public name, and links |
+| [Quality](.github/workflows/quality.yml) | format, lint, conventions and no reflection |
+| [Tests](.github/workflows/test.yml) | every test |
+| [Documentation](.github/workflows/docs.yml) | links |
 | [Security](.github/workflows/security.yml) | secrets in the history and known vulnerabilities |
 
 They are written once, in [`fintrack`](https://github.com/AF2B/fintrack/tree/main/.github/workflows).
@@ -137,4 +140,5 @@ The same repository builds the image and the final program, which has every serv
 ## Versions
 
 Tags are `v1`, `v2`, `v3`... The [changelog](CHANGELOG.md) says what each one
-brought. The implementation before `v5` was written in Go.
+brought. The implementation before `v5` was written in Go, and the one from `v5`
+to `v7` in Haskell.
