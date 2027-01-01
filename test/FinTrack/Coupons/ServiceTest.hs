@@ -7,8 +7,10 @@ import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text.Encoding (encodeUtf8)
 import FinTrack.Coupons.Api (Api, api)
+import FinTrack.Coupons.CentralBank (CentralBank (..), MonthlyChange, parseSeries)
+import FinTrack.Coupons.Government (Unavailable (..))
 import FinTrack.Coupons.Sample
-import FinTrack.Coupons.TaxOffice (TaxOffice (..), Unavailable (..))
+import FinTrack.Coupons.TaxOffice (TaxOffice (..))
 import FinTrack.Service.Http (application)
 import FinTrack.Service.Testing
 import Test.Tasty (TestTree, testGroup)
@@ -47,6 +49,13 @@ tests samples =
         answer @?= (422, Just "unreadable_coupon")
     , testCase "a file that is too large" $ asking (Right "") $ \person ->
         expect 413 (sendFile person "POST" "/coupons/file" (LazyBytes.replicate (5 * 1024 * 1024) 120))
+    , testCase "the official inflation of each month" $ served (Right "") published $ \person -> do
+        series <- jsonOf (get person "/coupons/official-inflation") :: IO Value
+        series @?= toJSON [object ["month" .= String "2026-08", "change_bp" .= Number (-32)]]
+    , testCase "a central bank that does not answer" $
+        served (Right "") (Left (Unavailable "refused")) $ \person -> do
+          answer <- codeOf (get person "/coupons/official-inflation")
+          answer @?= (502, Just "index_unavailable")
     ]
  where
   page = encodeUtf8 samples.page
@@ -59,7 +68,23 @@ body address = object ["link" .= address]
 
 -- | Runs a scenario against the service, with an office that always answers the same.
 asking :: Either Unavailable ByteString -> (Person -> Assertion) -> Assertion
-asking answer scenario = do
+asking answer = served answer published
+
+published :: Either Unavailable [MonthlyChange]
+published = parseSeries "[{\"data\":\"01/08/2026\",\"valor\":\"-0.32\"}]"
+
+-- | Runs a scenario with an office and a central bank that always answer the same.
+served
+  :: Either Unavailable ByteString
+  -> Either Unavailable [MonthlyChange]
+  -> (Person -> Assertion)
+  -> Assertion
+served page inflation scenario = do
   service <- quietService
-  newPerson (application service (Proxy @Api) (api TaxOffice{page = const (pure answer)}))
+  newPerson
+    ( application
+        service
+        (Proxy @Api)
+        (api TaxOffice{page = const (pure page)} CentralBank{inflation = pure inflation})
+    )
     >>= scenario

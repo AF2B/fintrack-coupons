@@ -10,9 +10,11 @@ import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (FromJSON (..), (.=))
 import Data.ByteString (ByteString)
 import Data.Text (Text)
+import FinTrack.Coupons.CentralBank (CentralBank (..), MonthlyChange)
 import FinTrack.Coupons.Coupon (Coupon)
+import FinTrack.Coupons.Government (Unavailable (..))
 import FinTrack.Coupons.Reading (readCoupon)
-import FinTrack.Coupons.TaxOffice (TaxOffice (..), Unavailable (..))
+import FinTrack.Coupons.TaxOffice (TaxOffice (..))
 import FinTrack.Coupons.TaxOffice qualified as TaxOffice
 import FinTrack.Service.Fields (record, withDefault)
 import FinTrack.Service.Http (Health, health)
@@ -31,6 +33,7 @@ type Api =
       :> "coupons"
       :> ( "link" :> JsonBody 1 CouponLink :> Post '[JSON] Coupon
              :<|> "file" :> FileBody 2 :> Post '[JSON] Coupon
+             :<|> "official-inflation" :> Get '[JSON] [MonthlyChange]
          )
 
 -- | The address that a QR code has.
@@ -40,8 +43,8 @@ instance FromJSON CouponLink where
   parseJSON = record "link" (CouponLink <$> withDefault "link" "")
 
 -- | Answers every route.
-api :: TaxOffice -> ServerT Api Action
-api office = health Nothing :<|> \_ -> fromLink office :<|> fromFile
+api :: TaxOffice -> CentralBank -> ServerT Api Action
+api office bank = health Nothing :<|> \_ -> fromLink office :<|> fromFile :<|> officialInflation bank
 
 fromLink :: TaxOffice -> CouponLink -> Action Coupon
 fromLink office (CouponLink text) = do
@@ -61,7 +64,17 @@ hidden cause = do
 fromFile :: ByteString -> Action Coupon
 fromFile content = readCoupon Nothing content `Action.orElse` unreadable
 
-invalidLink, unreadable, officeUnavailable :: Problem
+officialInflation :: CentralBank -> Action [MonthlyChange]
+officialInflation bank =
+  liftIO bank.inflation >>= \case
+    Right series -> pure series
+    Left (Unavailable cause) -> do
+      Action.logged
+        (\logger -> Log.warning logger "central bank did not answer" ["error" .= cause])
+      Action.refuse indexUnavailable
+
+invalidLink, unreadable, officeUnavailable, indexUnavailable :: Problem
 invalidLink = Problem 422 "invalid_coupon_link" "The link is not the one of a coupon"
 unreadable = Problem 422 "unreadable_coupon" "The content is not a complete coupon"
 officeUnavailable = Problem 502 "tax_office_unavailable" "The tax office does not show the coupon"
+indexUnavailable = Problem 502 "index_unavailable" "The central bank does not answer"

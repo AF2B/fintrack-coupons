@@ -1,6 +1,6 @@
 cabal-version:      3.0
 name:               fintrack-coupons
-version:            6
+version:            7
 synopsis:           Fiscal coupons of FinTrack
 license:            MIT
 license-file:       LICENSE
@@ -30,8 +30,10 @@ library
   exposed-modules:
     FinTrack.Coupons
     FinTrack.Coupons.Api
+    FinTrack.Coupons.CentralBank
     FinTrack.Coupons.Coupon
     FinTrack.Coupons.Document
+    FinTrack.Coupons.Government
     FinTrack.Coupons.Key
     FinTrack.Coupons.Markup
     FinTrack.Coupons.Number
@@ -74,6 +76,7 @@ test-suite fintrack-coupons-test
   main-is:        Main.hs
   ghc-options:    -threaded -with-rtsopts=-N
   other-modules:
+    FinTrack.Coupons.CentralBankTest
     FinTrack.Coupons.KeyTest
     FinTrack.Coupons.MarkupTest
     FinTrack.Coupons.NumberTest

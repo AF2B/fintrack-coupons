@@ -39,6 +39,9 @@ it comes from.
 flowchart TD
   main["FinTrack.Coupons<br/>settings and start"] --> api["Api<br/>routes and answers"]
   api --> office["TaxOffice<br/>visits the tax office"]
+  api --> bank["CentralBank<br/>official inflation"]
+  office --> government["Government<br/>opens only public sites of .gov.br"]
+  bank --> government
   api --> reading["Reading<br/>content to purchase"]
   office --> key["Key<br/>access key of 44 digits"]
   reading --> page["Page<br/>saved page"]
@@ -87,6 +90,7 @@ Every request carries `X-Owner-ID`, set by the
 |---|---|---|
 | `POST /coupons/link` | `{"link": "..."}`, the address of the QR code | the purchase |
 | `POST /coupons/file` | the saved page (HTML) or the fiscal document (XML), up to 2 MB | the purchase |
+| `GET /coupons/official-inflation` | | the IPCA of the last 15 months, from the oldest to the newest |
 
 Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.558 kg.
 
@@ -98,6 +102,7 @@ Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.
 | `invalid_coupon_link` | 422 | another site, or a wrong access key |
 | `unreadable_coupon` | 422 | the file has no complete coupon |
 | `tax_office_unavailable` | 502 | the office does not answer, or asks for a captcha |
+| `index_unavailable` | 502 | the central bank does not answer, and never did since the start |
 
 ## Limits
 
@@ -107,6 +112,9 @@ Money is in cents. `quantity_e4` is in ten-thousandths of the unit: `5580` is 0.
   the way.
 - It reads the page that most states share. A state with a page of its own needs the XML.
 - The link and the content never go to the log.
+- The official inflation is the [series 433](https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados/ultimos/15?formato=json)
+  of the central bank. The visit has nothing about who asks, and its answer serves everybody
+  for six hours.
 
 ## Development
 
